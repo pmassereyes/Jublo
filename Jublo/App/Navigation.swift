@@ -13,6 +13,8 @@ final class Navigation {
     var listeDemandee: TypeListe?
     /// Wish list : montrer les envies de l'autre plutôt que les siennes.
     var enviesDeLAutre = false
+    /// Onglet de la page Cochonneries à ouvrir (onglet Nous) ; la page le prend puis le remet à nil.
+    var cochonneriesDemandee: OngletCochonneries?
 
     init(onglet: RacineView.Onglet = .initial, courante: Bool = false) {
         self.onglet = onglet
@@ -21,12 +23,13 @@ final class Navigation {
         }
     }
 
-    /// Ouvre l'écran décrit par une notification (clés `onglet` et `liste`).
+    /// Ouvre l'écran décrit par une notification (clés `onglet`, `liste`, `envies` et `cochonneries`).
     func ouvrir(_ infos: [String: String]) {
         if let onglet = infos["onglet"].flatMap(RacineView.Onglet.init(rawValue:)) {
             self.onglet = onglet
         }
         enviesDeLAutre = infos["envies"] == "autre"
         listeDemandee = infos["liste"].flatMap(TypeListe.init(rawValue:))
+        cochonneriesDemandee = infos["cochonneries"].flatMap(OngletCochonneries.init(rawValue:))
     }
 }

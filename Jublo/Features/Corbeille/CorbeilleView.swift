@@ -22,6 +22,12 @@ struct CorbeilleView: View {
     private var retards: [Retard]
     @Query(filter: #Predicate<Souhait> { $0.supprimeLe != nil })
     private var souhaits: [Souhait]
+    @Query(filter: #Predicate<EnvieCoquine> { $0.supprimeLe != nil })
+    private var enviesCoquines: [EnvieCoquine]
+    @Query(filter: #Predicate<Scenario> { $0.supprimeLe != nil })
+    private var scenarios: [Scenario]
+    @Query(filter: #Predicate<MediaIntime> { $0.supprimeLe != nil })
+    private var medias: [MediaIntime]
 
     private var entrees: [EntreeCorbeille] {
         var toutes: [EntreeCorbeille] = elementsListe.map { EntreeCorbeille(element: $0) }
@@ -31,6 +37,9 @@ struct CorbeilleView: View {
         toutes += sorties.map { EntreeCorbeille(element: $0) }
         toutes += retards.map { EntreeCorbeille(element: $0) }
         toutes += souhaits.map { EntreeCorbeille(element: $0) }
+        toutes += enviesCoquines.map { EntreeCorbeille(element: $0) }
+        toutes += scenarios.map { EntreeCorbeille(element: $0) }
+        toutes += medias.map { EntreeCorbeille(element: $0) }
         return toutes.sorted { $0.supprimeLe > $1.supprimeLe }
     }
 

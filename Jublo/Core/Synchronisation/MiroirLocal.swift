@@ -16,6 +16,8 @@ struct MiroirLocal {
         Cagnotte.typeEnregistrement, Versement.typeEnregistrement, ElementListe.typeEnregistrement,
         Evenement.typeEnregistrement, Destination.typeEnregistrement, Sortie.typeEnregistrement,
         Retard.typeEnregistrement, Souhait.typeEnregistrement,
+        EnvieCoquine.typeEnregistrement, Scenario.typeEnregistrement, MediaIntime.typeEnregistrement,
+        PieceJointe.typeEnregistrement,
     ]
 
     // MARK: - Envoi
@@ -45,6 +47,8 @@ struct MiroirLocal {
         modeles += ((try? contexte.fetch(FetchDescriptor<ElementListe>())) ?? []).map { $0 as any Synchronisable }
         modeles += tous(Evenement.self) + tous(Destination.self) + tous(Sortie.self)
         modeles += tous(Retard.self) + tous(Souhait.self)
+        modeles += tous(EnvieCoquine.self) + tous(Scenario.self) + tous(MediaIntime.self)
+        modeles += ((try? contexte.fetch(FetchDescriptor<PieceJointe>())) ?? []).map { $0 as any Synchronisable }
         return modeles
     }
 
@@ -84,6 +88,9 @@ struct MiroirLocal {
         for identifiant in identifiants {
             guard let id = UUID(uuidString: identifiant.recordName) else { continue }
             if let modele = modele(id, type: nil) {
+                if let piece = modele as? PieceJointe {
+                    PiecesJointes.supprimer(id: piece.id, type: piece.type)
+                }
                 contexte.delete(modele)
             }
             oublier(identifiant.recordName)
@@ -144,6 +151,14 @@ struct MiroirLocal {
             return chercher(Retard.self, id)
         case Souhait.typeEnregistrement?:
             return chercher(Souhait.self, id)
+        case EnvieCoquine.typeEnregistrement?:
+            return chercher(EnvieCoquine.self, id)
+        case Scenario.typeEnregistrement?:
+            return chercher(Scenario.self, id)
+        case MediaIntime.typeEnregistrement?:
+            return chercher(MediaIntime.self, id)
+        case PieceJointe.typeEnregistrement?:
+            return chercher(PieceJointe.self, id)
         case nil:
             return Self.typesEnregistrement.lazy.compactMap { modele(id, type: $0) }.first
         default:
@@ -193,6 +208,14 @@ struct MiroirLocal {
             { Retard(retardataire: .pablo, minutes: 0, survenuLe: .now, auteur: .pablo, le: .now) }
         case Souhait.typeEnregistrement:
             { Souhait(texte: "", mois: "", auteur: .pablo, le: .now) }
+        case EnvieCoquine.typeEnregistrement:
+            { EnvieCoquine(titre: "", auteur: .pablo, le: .now) }
+        case Scenario.typeEnregistrement:
+            { Scenario(titre: "", texte: "", auteur: .pablo, le: .now) }
+        case MediaIntime.typeEnregistrement:
+            { MediaIntime(type: .photo, auteur: .pablo, le: .now) }
+        case PieceJointe.typeEnregistrement:
+            { PieceJointe(parent: UUID(), type: .photo, auteur: .pablo, le: .now) }
         default:
             nil
         }
@@ -257,6 +280,22 @@ struct MiroirLocal {
 
     private func chercher(_: Souhait.Type, _ id: UUID) -> Souhait? {
         try? contexte.fetch(FetchDescriptor<Souhait>(predicate: #Predicate { $0.id == id })).first
+    }
+
+    private func chercher(_: EnvieCoquine.Type, _ id: UUID) -> EnvieCoquine? {
+        try? contexte.fetch(FetchDescriptor<EnvieCoquine>(predicate: #Predicate { $0.id == id })).first
+    }
+
+    private func chercher(_: Scenario.Type, _ id: UUID) -> Scenario? {
+        try? contexte.fetch(FetchDescriptor<Scenario>(predicate: #Predicate { $0.id == id })).first
+    }
+
+    private func chercher(_: MediaIntime.Type, _ id: UUID) -> MediaIntime? {
+        try? contexte.fetch(FetchDescriptor<MediaIntime>(predicate: #Predicate { $0.id == id })).first
+    }
+
+    private func chercher(_: PieceJointe.Type, _ id: UUID) -> PieceJointe? {
+        try? contexte.fetch(FetchDescriptor<PieceJointe>(predicate: #Predicate { $0.id == id })).first
     }
 
     private func tous<Modele: Suppressible>(_: Modele.Type) -> [any Synchronisable] {

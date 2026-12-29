@@ -26,6 +26,11 @@ final class Notificateur {
         didSet { stockage.set(annoncerAgenda, forKey: Cle.agenda) }
     }
 
+    /// Être prévenu des scénarios et surprises de l'autre, et de la lecture des siens.
+    var annoncerIntime: Bool {
+        didSet { stockage.set(annoncerIntime, forKey: Cle.intime) }
+    }
+
     @ObservationIgnored private let centre: any CentreNotifications
     @ObservationIgnored private let contexte: ModelContext
     @ObservationIgnored private let identite: Identite
@@ -37,6 +42,7 @@ final class Notificateur {
     private enum Cle {
         static let listes = "notifications.listes"
         static let agenda = "notifications.agenda"
+        static let intime = "notifications.intime"
     }
 
     init(
@@ -54,6 +60,7 @@ final class Notificateur {
         self.horloge = horloge
         annoncerListes = stockage.object(forKey: Cle.listes) as? Bool ?? true
         annoncerAgenda = stockage.object(forKey: Cle.agenda) as? Bool ?? true
+        annoncerIntime = stockage.object(forKey: Cle.intime) as? Bool ?? true
         if courant {
             Self.courant = self
         }
@@ -123,6 +130,7 @@ final class Notificateur {
         var rubriques: Set<RubriqueSignal> = []
         if annoncerListes { rubriques.formUnion(RubriqueSignal.listes) }
         if annoncerAgenda { rubriques.insert(.agenda) }
+        if annoncerIntime { rubriques.formUnion(RubriqueSignal.intimes) }
         return Synchronisation.AbonnementsVoulus(membre: identite.membre, rubriques: rubriques)
     }
 }

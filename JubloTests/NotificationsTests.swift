@@ -133,7 +133,7 @@ struct SignauxTests {
         #expect(Signaux.typeEnregistrement(.penseBete, pour: .pablo) == "SignalPenseBetePourPablo")
         #expect(Signaux.nomEnregistrement(.agenda, pour: .pablo) == "signal-agenda-pablo")
         let types = Set(RubriqueSignal.allCases.flatMap { rubrique in Membre.allCases.map { Signaux.typeEnregistrement(rubrique, pour: $0) } })
-        #expect(types.count == 8)
+        #expect(types.count == 16)
     }
 
     @Test func lAbonnementDitQuelEcranOuvrir() {
@@ -304,10 +304,11 @@ struct RappelsProgrammesTests {
 
     @Test func lesReglagesDisentAQuoiSAbonner() {
         #expect(notificateur.abonnementsVoulus == Synchronisation.AbonnementsVoulus(
-            membre: .pablo, rubriques: [.penseBete, .courses, .wishList, .agenda]
+            membre: .pablo, rubriques: [.penseBete, .courses, .wishList, .agenda, .scenario, .scenarioLu, .media, .mediaVu]
         ))
 
         notificateur.annoncerListes = false
+        notificateur.annoncerIntime = false
         #expect(notificateur.abonnementsVoulus?.rubriques == [.agenda])
     }
 

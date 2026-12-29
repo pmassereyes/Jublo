@@ -1,4 +1,5 @@
 import CloudKit
+import OSLog
 import SwiftData
 
 /// Modèle synchronisé avec CloudKit. Le nom de l'enregistrement est l'`id` du modèle : un même
@@ -221,6 +222,92 @@ extension Souhait: Synchronisable {
     }
 }
 
+extension EnvieCoquine: Synchronisable {
+    static var typeEnregistrement: String { "EnvieCoquine" }
+
+    func remplir(_ enregistrement: CKRecord) {
+        enregistrement.encryptedValues["titre"] = titre
+        enregistrement.encryptedValues["liens"] = liens
+        enregistrement["faitLe"] = faitLe
+        enregistrement.remplirSuppressible(self)
+    }
+
+    func reprendre(_ enregistrement: CKRecord) {
+        titre = enregistrement.encryptedValues["titre"] as? String ?? ""
+        liens = enregistrement.encryptedValues["liens"] as? String
+        faitLe = enregistrement["faitLe"] as? Date
+        enregistrement.reprendreSuppressible(self)
+    }
+}
+
+extension Scenario: Synchronisable {
+    static var typeEnregistrement: String { "Scenario" }
+
+    func remplir(_ enregistrement: CKRecord) {
+        enregistrement.encryptedValues["titre"] = titre
+        enregistrement.encryptedValues["texte"] = texte
+        enregistrement["luLe"] = luLe
+        enregistrement.remplirSuppressible(self)
+    }
+
+    func reprendre(_ enregistrement: CKRecord) {
+        titre = enregistrement.encryptedValues["titre"] as? String ?? ""
+        texte = enregistrement.encryptedValues["texte"] as? String ?? ""
+        luLe = enregistrement["luLe"] as? Date
+        enregistrement.reprendreSuppressible(self)
+    }
+}
+
+extension MediaIntime: Synchronisable {
+    static var typeEnregistrement: String { "MediaIntime" }
+
+    func remplir(_ enregistrement: CKRecord) {
+        enregistrement["typeBrut"] = typeBrut
+        enregistrement["luLe"] = luLe
+        enregistrement.remplirSuppressible(self)
+    }
+
+    func reprendre(_ enregistrement: CKRecord) {
+        typeBrut = enregistrement["typeBrut"] as? String ?? TypeMedia.photo.rawValue
+        luLe = enregistrement["luLe"] as? Date
+        enregistrement.reprendreSuppressible(self)
+    }
+}
+
+extension PieceJointe: Synchronisable {
+    static var typeEnregistrement: String { "PieceJointe" }
+
+    /// Le fichier n'est joint qu'au premier envoi (enregistrement encore inconnu du serveur,
+    /// sans étiquette de version), et seulement s'il est là : un renvoi complet ne le
+    /// retransmet pas, et un appareil qui ne l'a pas n'efface jamais celui du serveur.
+    func remplir(_ enregistrement: CKRecord) {
+        enregistrement["parentId"] = parentId?.uuidString
+        enregistrement["typeBrut"] = typeBrut
+        enregistrement["auteurId"] = auteurId
+        enregistrement["creeLe"] = creeLe
+        enregistrement["modifieLe"] = modifieLe
+        if enregistrement.recordChangeTag == nil, fichierPresent {
+            enregistrement["fichier"] = CKAsset(fileURL: fichier)
+        }
+    }
+
+    /// Le fichier reçu est temporaire : il est copié tout de suite, s'il n'est pas déjà là.
+    func reprendre(_ enregistrement: CKRecord) {
+        parentId = (enregistrement["parentId"] as? String).flatMap(UUID.init(uuidString:))
+        typeBrut = enregistrement["typeBrut"] as? String ?? TypeMedia.photo.rawValue
+        auteurId = enregistrement["auteurId"] as? String ?? ""
+        creeLe = enregistrement["creeLe"] as? Date ?? .now
+        modifieLe = enregistrement["modifieLe"] as? Date ?? .now
+        if !fichierPresent, let source = (enregistrement["fichier"] as? CKAsset)?.fileURL {
+            do {
+                try PiecesJointes.copier(source, id: id, type: type)
+            } catch {
+                journalSync.error("Pièce jointe \(self.id) non copiée : \(error)")
+            }
+        }
+    }
+}
+
 /// Champs communs aux modèles `Suppressible` créés à partir de la V4 : auteur, dates et
 /// suppression douce. Les modèles plus anciens les écrivent eux-mêmes, champ par champ.
 private protocol ChampsCommuns: AnyObject {
@@ -236,6 +323,9 @@ extension Destination: ChampsCommuns {}
 extension Sortie: ChampsCommuns {}
 extension Retard: ChampsCommuns {}
 extension Souhait: ChampsCommuns {}
+extension EnvieCoquine: ChampsCommuns {}
+extension Scenario: ChampsCommuns {}
+extension MediaIntime: ChampsCommuns {}
 
 private extension CKRecord {
     func remplirSuppressible(_ modele: some ChampsCommuns) {
@@ -272,3 +362,5 @@ extension CKRecord {
         return CKRecord(coder: lecteur)
     }
 }
+
+private let journalSync = Logger(subsystem: "com.pmassereyes.jublo", category: "Synchronisation")

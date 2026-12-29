@@ -1,11 +1,15 @@
 import Foundation
 
-/// Ce dont l'autre est prévenu, même Jublo fermé : une liste ou l'agenda.
+/// Ce dont l'autre est prévenu, même Jublo fermé : une liste, l'agenda, ou les cochonneries
+/// (nouveau scénario ou média pour lui, et lecture de ceux qu'il a envoyés).
 enum RubriqueSignal: String, CaseIterable {
     case penseBete, courses, wishList, agenda
+    case scenario, scenarioLu, media, mediaVu
 
     /// Rubriques de la wish list, du pense-bête et des courses.
     static let listes: Set<RubriqueSignal> = [.penseBete, .courses, .wishList]
+    /// Rubriques des cochonneries : scénarios et galerie.
+    static let intimes: Set<RubriqueSignal> = [.scenario, .scenarioLu, .media, .mediaVu]
 
     init(_ type: TypeListe) {
         switch type {
@@ -29,6 +33,10 @@ enum RubriqueSignal: String, CaseIterable {
 /// dans les listes, les rendez-vous passés, ni dans la wish list, sauf pour une envie que
 /// l'auteur ajoute pour lui-même (une idée pour l'autre ou un cadeau offert gâcheraient la
 /// surprise). Un changement de rappel seul n'est pas signalé.
+///
+/// Cochonneries : un scénario écrit ou un média ajouté prévient l'autre ; le marquer comme lu
+/// (ou vu) prévient son auteur. Les textes restent discrets : ils s'affichent sur l'écran
+/// verrouillé.
 enum Signaux {
     /// Délai minimal entre deux signaux d'une même rubrique.
     static let intervalle: TimeInterval = 10 * 60
@@ -49,6 +57,18 @@ enum Signaux {
         case .agenda(_, let fin, _):
             guard changement.nature != .coche, fin >= calendrier.startOfDay(for: maintenant) else { return nil }
             return .agenda
+        case .scenario:
+            return switch changement.nature {
+            case .ajout: .scenario
+            case .lecture: .scenarioLu
+            default: nil
+            }
+        case .media:
+            return switch changement.nature {
+            case .ajout: .media
+            case .lecture: .mediaVu
+            default: nil
+            }
         }
     }
 
@@ -73,13 +93,14 @@ enum Signaux {
         return RubriqueSignal(rawValue: String(abonnement.dropFirst(prefixeAbonnement.count)))
     }
 
-    /// Titre de la notification : la liste, ou « Agenda ».
+    /// Titre de la notification : la liste, « Agenda », ou « Jublo » pour les cochonneries.
     static func titre(_ rubrique: RubriqueSignal) -> String {
         switch rubrique {
         case .penseBete: TypeListe.penseBete.titre
         case .courses: TypeListe.courses.titre
         case .wishList: TypeListe.wishList.titre
         case .agenda: "Agenda"
+        case .scenario, .scenarioLu, .media, .mediaVu: "Jublo"
         }
     }
 
@@ -91,6 +112,10 @@ enum Signaux {
         case .courses: "\(qui) a mis à jour les courses"
         case .wishList: "\(qui) a ajouté une envie à sa wish list"
         case .agenda: "\(qui) a mis à jour l'agenda"
+        case .scenario: "\(qui) t'a écrit un scénario"
+        case .scenarioLu: "\(qui) a lu ton scénario"
+        case .media: "\(qui) t'a laissé une surprise"
+        case .mediaVu: "\(qui) a vu ta surprise"
         }
     }
 
@@ -102,6 +127,8 @@ enum Signaux {
         case .wishList: ["onglet": "listes", "liste": TypeListe.wishList.rawValue, "envies": "autre"]
         case .penseBete: ["onglet": "listes", "liste": TypeListe.penseBete.rawValue]
         case .courses: ["onglet": "listes", "liste": TypeListe.courses.rawValue]
+        case .scenario, .scenarioLu: ["onglet": "nous", "cochonneries": OngletCochonneries.scenarios.rawValue]
+        case .media, .mediaVu: ["onglet": "nous", "cochonneries": OngletCochonneries.galerie.rawValue]
         }
     }
 
@@ -111,6 +138,10 @@ enum Signaux {
         case .courses: "Courses"
         case .wishList: "WishList"
         case .agenda: "Agenda"
+        case .scenario: "Scenario"
+        case .scenarioLu: "ScenarioLu"
+        case .media: "Media"
+        case .mediaVu: "MediaVu"
         }
     }
 }

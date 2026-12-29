@@ -1,16 +1,20 @@
 import Foundation
 
-/// Ce qu'une écriture de `Depot` a changé dans une liste ou dans l'agenda, pour prévenir l'autre
-/// membre (voir `Signaux`). Les autres modèles ne sont pas concernés.
+/// Ce qu'une écriture de `Depot` a changé dans une liste, l'agenda, un scénario ou la galerie,
+/// pour prévenir l'autre membre (voir `Signaux`). Les autres modèles ne sont pas concernés.
 struct Changement: Equatable {
     enum Nature: Hashable {
         case ajout, coche, modification, suppression
+        /// Scénario lu, ou média de la galerie vu, par son destinataire.
+        case lecture
     }
 
     enum Sujet: Equatable {
         /// `pour` : destinataire d'une envie de la wish list.
         case liste(TypeListe, pour: Membre?)
         case agenda(debut: Date, fin: Date, journeeEntiere: Bool)
+        case scenario
+        case media
     }
 
     let nature: Nature
@@ -37,6 +41,14 @@ struct EtatAvantChangement {
             supprime = evenement.supprimeLe != nil
             coche = false
             champsVisibles = Self.champsVisibles(evenement)
+        case let scenario as Scenario:
+            supprime = scenario.supprimeLe != nil
+            coche = scenario.estLu
+            champsVisibles = []
+        case let media as MediaIntime:
+            supprime = media.supprimeLe != nil
+            coche = media.estVu
+            champsVisibles = []
         default:
             return nil
         }
@@ -62,18 +74,28 @@ struct EtatAvantChangement {
                 return Changement(evenement, .modification)
             }
             return nil
+        case let scenario as Scenario:
+            return !supprime && !coche && scenario.estLu
+                ? Changement(nature: .lecture, sujet: .scenario, auteur: scenario.auteur) : nil
+        case let media as MediaIntime:
+            return !supprime && !coche && media.estVu
+                ? Changement(nature: .lecture, sujet: .media, auteur: media.auteur) : nil
         default:
             return nil
         }
     }
 
-    /// Ajout d'un élément de liste ou d'un rendez-vous.
+    /// Ajout d'un élément de liste, d'un rendez-vous, d'un scénario ou d'un média.
     static func ajout(_ modele: any Synchronisable) -> Changement? {
         switch modele {
         case let element as ElementListe where element.supprimeLe == nil:
             Changement(element, .ajout)
         case let evenement as Evenement where evenement.supprimeLe == nil:
             Changement(evenement, .ajout)
+        case let scenario as Scenario where scenario.supprimeLe == nil:
+            Changement(nature: .ajout, sujet: .scenario, auteur: scenario.auteur)
+        case let media as MediaIntime where media.supprimeLe == nil:
+            Changement(nature: .ajout, sujet: .media, auteur: media.auteur)
         default:
             nil
         }
