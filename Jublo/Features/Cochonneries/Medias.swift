@@ -100,8 +100,13 @@ struct Vignette: View {
     static func charger(_ fichier: URL, type: TypeMedia, cote: CGFloat) async -> UIImage? {
         switch type {
         case .photo:
-            return await UIImage(contentsOfFile: fichier.path())?
-                .byPreparingThumbnail(ofSize: CGSize(width: cote, height: cote))
+            // Le plus petit côté ramené à `cote`, sans agrandir ni déformer.
+            guard let image = UIImage(contentsOfFile: fichier.path()), image.size.width > 0, image.size.height > 0 else {
+                return nil
+            }
+            let echelle = min(1, cote / min(image.size.width, image.size.height))
+            let taille = CGSize(width: image.size.width * echelle, height: image.size.height * echelle)
+            return await image.byPreparingThumbnail(ofSize: taille)
         case .video:
             let generateur = AVAssetImageGenerator(asset: AVURLAsset(url: fichier))
             generateur.appliesPreferredTrackTransform = true

@@ -19,19 +19,30 @@ enum CodeGalerie {
     }
 }
 
+/// Essais ratés, gardés tant que Jublo tourne (changer d'onglet ou de page ne les efface pas).
+@MainActor
+private enum EssaisCode {
+    static var erreurs = 0
+    static var bloqueJusqua: Date?
+}
+
 /// Écran de code devant la galerie : création du code (deux fois) au premier passage, puis
 /// saisie. Après 5 erreurs, 30 secondes d'attente. « Code oublié » passe par le code de
-/// l'iPhone (ou Face ID) avant de laisser en choisir un nouveau.
+/// l'iPhone (ou Face ID) avant de laisser en choisir un nouveau. Quand on change de code,
+/// l'ancien reste valable tant que le nouveau n'est pas confirmé.
 struct VerrouGalerie: View {
+    /// Choix d'un nouveau code (galerie déjà ouverte, ou code oublié et iPhone déverrouillé).
+    @Binding var nouveauCode: Bool
     let deverrouiller: () -> Void
 
     @State private var codeEnregistre = CodeGalerie.lire()
     @State private var saisie = ""
     @State private var premierChoix: String?
     @State private var message: String?
-    @State private var erreurs = 0
-    @State private var bloqueJusqua: Date?
     @FocusState private var focus: Bool
+
+    /// Vrai quand on saisit le code existant, faux quand on en choisit un.
+    private var verification: Bool { codeEnregistre != nil && !nouveauCode }
 
     var body: some View {
         Carte {
@@ -67,11 +78,20 @@ struct VerrouGalerie: View {
                 }
                 Button(focus ? "Saisir le code" : "Afficher le clavier") { focus = true }
                     .buttonStyle(.pilule(.contour, compacte: true))
-                if codeEnregistre != nil {
+                if verification {
                     Button("Code oublié ?") { reinitialiser() }
                         .font(.jubloLegende)
                         .foregroundStyle(.texteSecondaire)
                         .frame(minHeight: Mesures.zoneTactile)
+                } else if codeEnregistre != nil {
+                    Button("Garder l'ancien code") {
+                        nouveauCode = false
+                        premierChoix = nil
+                        message = nil
+                    }
+                    .font(.jubloLegende)
+                    .foregroundStyle(.texteSecondaire)
+                    .frame(minHeight: Mesures.zoneTactile)
                 } else {
                     Text("Le code reste sur cet iPhone : chacun choisit le sien.")
                         .font(.jubloLegende)
@@ -98,25 +118,26 @@ struct VerrouGalerie: View {
     }
 
     private var titre: String {
-        if codeEnregistre != nil { return "Galerie verrouillée" }
-        return premierChoix == nil ? "Choisis un code à \(CodeGalerie.longueur) chiffres" : "Confirme le code"
+        if verification { return "Galerie verrouillée" }
+        let quoi = codeEnregistre == nil ? "un code" : "un nouveau code"
+        return premierChoix == nil ? "Choisis \(quoi) à \(CodeGalerie.longueur) chiffres" : "Confirme le code"
     }
 
     private func valider(_ code: String) {
         defer { saisie = "" }
-        if let bloqueJusqua, bloqueJusqua > .now {
-            message = "Trop d'essais : réessaie dans \(Int(bloqueJusqua.timeIntervalSinceNow.rounded(.up))) s."
-            return
-        }
-        if let codeEnregistre {
+        if verification, let codeEnregistre {
+            if let bloqueJusqua = EssaisCode.bloqueJusqua, bloqueJusqua > .now {
+                message = "Trop d'essais : réessaie dans \(Int(bloqueJusqua.timeIntervalSinceNow.rounded(.up))) s."
+                return
+            }
             if code == codeEnregistre {
-                erreurs = 0
+                EssaisCode.erreurs = 0
                 deverrouiller()
             } else {
-                erreurs += 1
-                if erreurs >= 5 {
-                    erreurs = 0
-                    bloqueJusqua = .now.addingTimeInterval(30)
+                EssaisCode.erreurs += 1
+                if EssaisCode.erreurs >= 5 {
+                    EssaisCode.erreurs = 0
+                    EssaisCode.bloqueJusqua = .now.addingTimeInterval(30)
                     message = "Trop d'essais : réessaie dans 30 s."
                 } else {
                     message = "Code incorrect."
@@ -137,6 +158,8 @@ struct VerrouGalerie: View {
         do {
             try CodeGalerie.enregistrer(code)
             codeEnregistre = code
+            nouveauCode = false
+            premierChoix = nil
             deverrouiller()
         } catch {
             premierChoix = nil
@@ -154,8 +177,8 @@ struct VerrouGalerie: View {
         Task {
             do {
                 try await contexte.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Choisir un nouveau code pour la galerie")
-                CodeGalerie.oublier()
-                codeEnregistre = nil
+                // L'ancien code reste enregistré jusqu'à la confirmation du nouveau.
+                nouveauCode = true
                 premierChoix = nil
                 message = nil
                 focus = true
@@ -170,6 +193,7 @@ struct VerrouGalerie: View {
 /// comme vues.
 struct GalerieView: View {
     let verrouiller: () -> Void
+    let changerCode: () -> Void
 
     @Environment(Depot.self) private var depot
     @Environment(Identite.self) private var identite
@@ -245,10 +269,7 @@ struct GalerieView: View {
                     .buttonStyle(.plain)
                 }
             }
-            Button("Changer le code de cet iPhone") {
-                CodeGalerie.oublier()
-                verrouiller()
-            }
+            Button("Changer le code de cet iPhone", action: changerCode)
             .font(.jubloLegende)
             .foregroundStyle(.texteSecondaire)
             .frame(minHeight: Mesures.zoneTactile)

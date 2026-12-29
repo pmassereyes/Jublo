@@ -133,8 +133,12 @@ Ne pas les casser :
   en HEVC 1080p, 200 Mo au plus.
 - Galerie : code à 4 chiffres **propre à chaque iPhone** (`CodeGalerie`, trousseau
   `ThisDeviceOnly`), jamais dans le code ni les tests. Verrou d'écran, pas un chiffrement.
-  Reverrouillée dès que Jublo quitte le premier plan ; 30 s d'attente après 5 erreurs ;
-  « Code oublié » passe par le code de l'iPhone (`NSFaceIDUsageDescription`).
+  Reverrouillée dès que Jublo quitte le premier plan ; 30 s d'attente après 5 erreurs (compteur
+  gardé tant que Jublo tourne) ; « Code oublié » passe par le code de l'iPhone
+  (`NSFaceIDUsageDescription`). En changeant de code, l'ancien reste valable jusqu'à la
+  confirmation du nouveau.
+- Au premier plan, les notifications ne s'affichent pas : la carte de l'onglet Nous compte les
+  scénarios et surprises de l'autre pas encore lus.
 - Rien des cochonneries ne va à l'assistant (`ContexteAssistant`) ni à l'accueil, et les
   notifications ne disent rien du contenu (test `lAssistantNeVoitRienDesCochonneries`).
 - Non vérifié sur iPhone : arrivée des assets via CKSyncEngine, envoi d'une grosse vidéo dans

@@ -2,16 +2,20 @@ import PhotosUI
 import SwiftData
 import SwiftUI
 
-/// Bouton de l'onglet Nous, sous le compteur de retards.
+/// Bouton de l'onglet Nous, sous le compteur de retards, avec le nombre de scénarios et de
+/// surprises de l'autre pas encore lus (la notification n'est pas affichée au premier plan).
 struct CarteCochonneries: View {
     @Environment(Navigation.self) private var navigation
+    @Environment(Identite.self) private var identite
+    @Query(filter: #Predicate<Scenario> { $0.supprimeLe == nil && $0.luLe == nil }) private var scenariosNonLus: [Scenario]
+    @Query(filter: #Predicate<MediaIntime> { $0.supprimeLe == nil && $0.luLe == nil }) private var mediasNonVus: [MediaIntime]
     @State private var ouverte = false
 
     var body: some View {
         Button {
             ouverte = true
         } label: {
-            CarteRubrique(titre: "Cochonneries", symbole: "flame", resume: "Envies, scénarios et galerie, rien que pour vous deux")
+            CarteRubrique(titre: "Cochonneries", symbole: "flame", resume: resume)
         }
         .buttonStyle(.plain)
         .navigationDestination(isPresented: $ouverte) {
@@ -20,6 +24,17 @@ struct CarteCochonneries: View {
         // Notification touchée : un scénario ou une surprise.
         .onAppear(perform: ouvrirSiDemande)
         .onChange(of: navigation.cochonneriesDemandee) { ouvrirSiDemande() }
+    }
+
+    private var resume: String {
+        let autre = identite.membre.autre
+        let nouveautes = scenariosNonLus.filter { $0.auteur == autre }.count
+            + mediasNonVus.filter { $0.auteur == autre }.count
+        switch nouveautes {
+        case 0: return "Envies, scénarios et galerie, rien que pour vous deux"
+        case 1: return "1 nouveauté de \(autre.prenom)"
+        default: return "\(nouveautes) nouveautés de \(autre.prenom)"
+        }
     }
 
     private func ouvrirSiDemande() {
@@ -38,6 +53,7 @@ struct CochonneriesView: View {
 
     @State private var onglet = OngletCochonneries.envies
     @State private var galerieDeverrouillee = false
+    @State private var changementDeCode = false
 
     var body: some View {
         Page {
@@ -52,9 +68,12 @@ struct CochonneriesView: View {
                 if galerieDeverrouillee {
                     GalerieView {
                         galerieDeverrouillee = false
+                    } changerCode: {
+                        changementDeCode = true
+                        galerieDeverrouillee = false
                     }
                 } else {
-                    VerrouGalerie { galerieDeverrouillee = true }
+                    VerrouGalerie(nouveauCode: $changementDeCode) { galerieDeverrouillee = true }
                 }
             }
         }
@@ -63,7 +82,10 @@ struct CochonneriesView: View {
         .onAppear(perform: ouvrirOngletDemande)
         .onChange(of: navigation.cochonneriesDemandee) { ouvrirOngletDemande() }
         .onChange(of: phase) { _, nouvelle in
-            if nouvelle != .active { galerieDeverrouillee = false }
+            if nouvelle != .active {
+                galerieDeverrouillee = false
+                changementDeCode = false
+            }
         }
     }
 
