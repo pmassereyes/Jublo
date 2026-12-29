@@ -23,11 +23,11 @@ que tu… », corbeille, puis un assistant IA local.
   (pense-bête et agenda), notification chez l'autre (même app fermée) quand une liste ou
   l'agenda change, wish list « À offrir » / « Offert », cagnotte rattachée à un voyage. Voir
   la section Notifications.
-- **Phase 7 (code fait le 2026-12-29, branche `phase-7`, schéma V6)** : page « Cochonneries »
+- **Phase 7 (build 74, version 0.6, envoyé le 2026-12-29, schéma V6)** : page « Cochonneries »
   (onglet Nous, sous le compteur de retards) : envies de chacun (titre, photos, liens),
   scénarios écrits pour l'autre (notifié, puis l'auteur l'est quand c'est lu), galerie de photos
-  et vidéos derrière un code (même principe). Voir la section Cochonneries. **Pas encore
-  envoyée** : schéma CloudKit à déployer en production avant le build TestFlight.
+  et vidéos derrière un code (même principe). Voir la section Cochonneries. Schéma V6 déployé
+  en production le 2026-12-29.
 - **Phase 3 (assistant, faite avant la phase 2)** : discussion en lecture seule sur les listes,
   via une API au format « chat completions » d'OpenAI. Le fournisseur se choisit dans les
   réglages (Mistral, DeepSeek, Gemini, ou Ollama chez nous via `tailscale serve`). La
@@ -168,8 +168,8 @@ Ne pas les casser :
   TestFlight de la 0.5.**
 - Ajouts de la V6 (`versionSchemaSync` 4) : types `EnvieCoquine`, `Scenario`, `MediaIntime`,
   `PieceJointe` (champ `fichier` en asset) et 8 types de signaux (`SignalScenarioPour…`,
-  `SignalScenarioLuPour…`, `SignalMediaPour…`, `SignalMediaVuPour…`). **À déployer en
-  production avant le premier build TestFlight de la phase 7.**
+  `SignalScenarioLuPour…`, `SignalMediaPour…`, `SignalMediaVuPour…`). Déployés en
+  production le 2026-12-29.
 - **Ajouter un modèle ou un champ synchronisé** : le rendre `Synchronisable`, l'ajouter à
   `MiroirLocal` (`typesEnregistrement`, `fabriquer`, `modele`, `tousLesModeles`) et à
   `preparerSchema` (chaque champ optionnel rempli, sinon il n'est pas créé), **augmenter
@@ -419,11 +419,12 @@ Historique : build 20 (version 0.1) envoyé le 2026-11-09, premier build TestFli
 (schéma V4). Build 52 (version 0.4) le même jour : Siri et assistant étendu (sans changement
 de schéma). Build 64 (version 0.5) le 2026-11-26 : rappels, notifications chez l'autre,
 wish list « offert », cagnotte d'un voyage (schéma V5, déployé en production le même jour).
-Build 67 (0.5) le même jour : correctif du plantage au toucher d'une notification.
+Build 67 (0.5) le même jour : correctif du plantage au toucher d'une notification. Build 74
+(version 0.6) le 2026-12-29 : cochonneries (schéma V6, déployé en production le même jour).
 
 **Un build TestFlight expire 90 jours après son envoi** : il ne s'ouvre plus, mais les
 données restent (sur l'iPhone et dans iCloud) et un build plus récent s'installe par-dessus.
-Le build 67 expire vers le **2027-02-24** : envoyer un nouveau build vers mi-février 2027
+Le build 74 expire vers le **2027-03-29** : envoyer un nouveau build vers mi-mars 2027
 (un commit suffit, le numéro de build étant le nombre de commits).
 
 ## Conventions
