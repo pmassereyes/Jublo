@@ -210,6 +210,95 @@ final class Depot {
         modifier(souhait) { $0.faitLe = $0.faitLe == nil ? maintenant : nil }
     }
 
+    // MARK: - Cochonneries
+
+    /// Ajoute une envie à la liste de son auteur, avec ses photos (JPEG déjà préparés, voir
+    /// `PiecesJointes.preparerPhoto`). Renvoie nil si le titre est vide.
+    @discardableResult
+    func ajouterEnvieCoquine(_ titre: String, liens: String? = nil, photos: [Data] = [], par membre: Membre) -> EnvieCoquine? {
+        guard let titre = Self.texte(titre) else { return nil }
+        let envie = EnvieCoquine(titre: titre, auteur: membre, le: horloge())
+        envie.liens = Self.texte(liens)
+        joindre(photos, a: envie.id, par: membre)
+        return inserer(envie)
+    }
+
+    /// Ajoute des photos (JPEG) à une envie existante.
+    func joindre(_ photos: [Data], a parent: UUID, par membre: Membre) {
+        for photo in photos {
+            let piece = PieceJointe(parent: parent, type: .photo, auteur: membre, le: horloge())
+            do {
+                try PiecesJointes.ecrire(photo, id: piece.id, type: .photo)
+            } catch {
+                journal.error("Photo non enregistrée : \(error)")
+                continue
+            }
+            contexte.insert(piece)
+            enregistrer()
+            observateur?.aModifie(piece)
+        }
+    }
+
+    /// Retire définitivement une pièce jointe (photo d'une envie), et son fichier.
+    func retirer(_ piece: PieceJointe) {
+        observateur?.aSupprime(piece)
+        PiecesJointes.supprimer(id: piece.id, type: piece.type)
+        contexte.delete(piece)
+        enregistrer()
+    }
+
+    /// Coche ou décoche une envie réalisée.
+    func basculerFaite(_ envie: EnvieCoquine) {
+        let maintenant = horloge()
+        modifier(envie) { $0.faitLe = $0.faitLe == nil ? maintenant : nil }
+    }
+
+    /// Écrit un scénario pour l'autre. Renvoie nil si le texte est vide.
+    @discardableResult
+    func ecrireScenario(_ titre: String, texte: String, par membre: Membre) -> Scenario? {
+        guard let texte = Self.texte(texte) else { return nil }
+        let scenario = Scenario(titre: Self.texte(titre) ?? "Sans titre", texte: texte, auteur: membre, le: horloge())
+        return inserer(scenario)
+    }
+
+    /// Le destinataire a lu le scénario : l'auteur en est prévenu.
+    func marquerLu(_ scenario: Scenario, par membre: Membre) {
+        guard scenario.luLe == nil, scenario.destinataire == membre else { return }
+        let maintenant = horloge()
+        modifier(scenario) { $0.luLe = maintenant }
+    }
+
+    /// Ajoute une photo (JPEG préparé) ou une vidéo (fichier préparé) à la galerie, pour l'autre.
+    @discardableResult
+    func ajouterMedia(_ type: TypeMedia, donnees: Data? = nil, fichier: URL? = nil, par membre: Membre) throws -> MediaIntime {
+        let maintenant = horloge()
+        let media = MediaIntime(type: type, auteur: membre, le: maintenant)
+        let piece = PieceJointe(parent: media.id, type: type, auteur: membre, le: maintenant)
+        if let donnees {
+            try PiecesJointes.ecrire(donnees, id: piece.id, type: type)
+        } else if let fichier {
+            try PiecesJointes.copier(fichier, id: piece.id, type: type)
+        } else {
+            throw ErreurPieceJointe.illisible
+        }
+        contexte.insert(piece)
+        enregistrer()
+        observateur?.aModifie(piece)
+        return inserer(media)
+    }
+
+    /// Le destinataire a vu la photo ou la vidéo : l'auteur en est prévenu.
+    func marquerVu(_ media: MediaIntime, par membre: Membre) {
+        guard media.luLe == nil, media.destinataire == membre else { return }
+        let maintenant = horloge()
+        modifier(media) { $0.luLe = maintenant }
+    }
+
+    /// Pièces jointes d'une envie ou d'un média, de la plus ancienne à la plus récente.
+    func piecesJointes(de parent: UUID) -> [PieceJointe] {
+        lire(FetchDescriptor(predicate: PieceJointe.de(parent), sortBy: [SortDescriptor(\.creeLe)]))
+    }
+
     // MARK: - Modification
 
     /// Modifie un élément (formulaires d'édition, avis, statuts) : la date de modification
@@ -272,12 +361,18 @@ final class Depot {
             .map { $0 as any Suppressible }
         elements += lire(FetchDescriptor<Souhait>(predicate: #Predicate { $0.supprimeLe != nil }))
             .map { $0 as any Suppressible }
+        elements += lire(FetchDescriptor<EnvieCoquine>(predicate: #Predicate { $0.supprimeLe != nil }))
+            .map { $0 as any Suppressible }
+        elements += lire(FetchDescriptor<Scenario>(predicate: #Predicate { $0.supprimeLe != nil }))
+            .map { $0 as any Suppressible }
+        elements += lire(FetchDescriptor<MediaIntime>(predicate: #Predicate { $0.supprimeLe != nil }))
+            .map { $0 as any Suppressible }
         return elements.sorted { ($0.supprimeLe ?? .distantPast) > ($1.supprimeLe ?? .distantPast) }
     }
 
     /// Supprime définitivement les éléments mis à la corbeille depuis plus de 30 jours,
     /// sauf ceux qui ne sont pas purgeables. Les versements, qui ne sont pas
-    /// `Suppressible`, ne sont jamais concernés.
+    /// `Suppressible`, ne sont jamais concernés. Les pièces jointes partent avec leur parent.
     @discardableResult
     func purger() -> Int {
         let limite = horloge().addingTimeInterval(-Self.dureeCorbeille)
@@ -286,6 +381,11 @@ final class Depot {
             return supprimeLe < limite && element.estPurgeable
         }
         for element in aPurger {
+            for piece in piecesJointes(de: element.id) {
+                observateur?.aSupprime(piece)
+                PiecesJointes.supprimer(id: piece.id, type: piece.type)
+                contexte.delete(piece)
+            }
             observateur?.aSupprime(element)
             contexte.delete(element)
         }

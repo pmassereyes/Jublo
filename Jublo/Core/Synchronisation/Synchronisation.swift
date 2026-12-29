@@ -101,7 +101,7 @@ final class Synchronisation {
     /// 1 : listes et cagnotte (build 38). 2 : agenda, vacances, sorties, retards, souhaits.
     /// 3 : rappels (`ElementListe.rappelLe`, `Evenement.rappelBrut`) et cagnotte d'un voyage
     /// (`Destination.cagnotteId`).
-    static let versionSchemaSync = 3
+    static let versionSchemaSync = 4
 
     /// Environnement CloudKit de ce build : un build debug lancé depuis Xcode parle à
     /// l'environnement de développement, TestFlight à celui de production.
@@ -736,8 +736,29 @@ extension Synchronisation {
         souhait.supprimeLe = date
         souhait.supprimePar = Membre.pablo.rawValue
 
+        let envie = EnvieCoquine(titre: "Schéma", auteur: .pablo, le: date)
+        envie.liens = "https://example.com"
+        envie.faitLe = date
+        envie.supprimeLe = date
+        envie.supprimePar = Membre.julie.rawValue
+        let scenario = Scenario(titre: "Schéma", texte: "Schéma", auteur: .julie, le: date)
+        scenario.luLe = date
+        scenario.supprimeLe = date
+        scenario.supprimePar = Membre.julie.rawValue
+        let media = MediaIntime(type: .video, auteur: .pablo, le: date)
+        media.luLe = date
+        media.supprimeLe = date
+        media.supprimePar = Membre.pablo.rawValue
+        // Une vraie petite photo, pour créer le champ `fichier` (CKAsset).
+        let piece = PieceJointe(parent: media.id, type: .photo, auteur: .pablo, le: date)
+        try PiecesJointes.ecrire(Data([0xFF, 0xD8, 0xFF, 0xD9]), id: piece.id, type: .photo)
+        defer { PiecesJointes.supprimer(id: piece.id, type: .photo) }
+
         // Le versement reste en troisième position : son `cagnotteId` est ajouté plus bas.
-        let modeles: [any Synchronisable] = [element, cagnotte, versement, evenement, destination, sortie, retard, souhait]
+        let modeles: [any Synchronisable] = [
+            element, cagnotte, versement, evenement, destination, sortie, retard, souhait,
+            envie, scenario, media, piece,
+        ]
         var enregistrements = modeles.map { modele in
             let enregistrement = CKRecord(
                 recordType: type(of: modele).typeEnregistrement,

@@ -4,6 +4,8 @@
 <dict>
 	<key>CKSharingSupported</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Pour choisir un nouveau code pour la galerie, si tu as oublié le tien.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>BricolageGrotesque-SemiBold.ttf</string>

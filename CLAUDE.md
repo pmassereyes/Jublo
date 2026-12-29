@@ -23,6 +23,11 @@ que tu… », corbeille, puis un assistant IA local.
   (pense-bête et agenda), notification chez l'autre (même app fermée) quand une liste ou
   l'agenda change, wish list « À offrir » / « Offert », cagnotte rattachée à un voyage. Voir
   la section Notifications.
+- **Phase 7 (code fait le 2026-12-29, branche `phase-7`, schéma V6)** : page « Cochonneries »
+  (onglet Nous, sous le compteur de retards) : envies de chacun (titre, photos, liens),
+  scénarios écrits pour l'autre (notifié, puis l'auteur l'est quand c'est lu), galerie de photos
+  et vidéos derrière un code (même principe). Voir la section Cochonneries. **Pas encore
+  envoyée** : schéma CloudKit à déployer en production avant le build TestFlight.
 - **Phase 3 (assistant, faite avant la phase 2)** : discussion en lecture seule sur les listes,
   via une API au format « chat completions » d'OpenAI. Le fournisseur se choisit dans les
   réglages (Mistral, DeepSeek, Gemini, ou Ollama chez nous via `tailscale serve`). La
@@ -56,13 +61,14 @@ Ne pas les casser :
 3. Chaque modèle a un `id: UUID` stable, futur nom d'enregistrement CloudKit.
 4. Contraintes compatibles CloudKit : toutes les propriétés sont optionnelles ou ont une valeur
    par défaut, aucun `@Attribute(.unique)`, relations optionnelles.
-5. Schéma versionné. `SchemaActuel` désigne la version courante (aujourd'hui `SchemaV5`), et
-   `PlanMigrationJublo` liste les versions et les étapes de migration (dans `SchemaV5.swift`). Toute évolution passe
+5. Schéma versionné. `SchemaActuel` désigne la version courante (aujourd'hui `SchemaV6`), et
+   `PlanMigrationJublo` liste les versions et les étapes de migration (dans `SchemaV6.swift`). Toute évolution passe
    par une nouvelle version : on copie le modèle modifié dans `SchemaVn`, on fige l'ancien (dans
    `SchemaVn-1.swift`), et on ajoute une étape et un test de migration (`MigrationV5Tests`…).
    Un modèle inchangé reste déclaré dans la dernière version où il a changé : `Cagnotte` et
    `Versement` dans `SchemaV1`, `Sortie`, `Retard` et `Souhait` dans `SchemaV4`, `ElementListe`,
-   `Evenement` et `Destination` dans `SchemaV5`. On ne modifie jamais une version publiée.
+   `Evenement` et `Destination` dans `SchemaV5`, `EnvieCoquine`, `Scenario`, `MediaIntime` et
+   `PieceJointe` dans `SchemaV6`. On ne modifie jamais une version publiée.
 6. Montants en centimes (`Int`), énumérations stockées en `String` (`typeBrut`).
 
 ## Modèles
@@ -110,6 +116,34 @@ Ne pas les casser :
   l'ouvrir depuis `DestinationView` faisait boucler SwiftUI (100 % de CPU, cause non
   identifiée, vu le 2026-11-26 ; Projets › Cagnotte › détail, lui, fonctionne).
 
+## Cochonneries (V6)
+
+- `Features/Cochonneries/`, modèles dans `Core/Modeles/Cochonneries.swift`. Trois onglets
+  (`OngletCochonneries`) : envies, scénarios, galerie.
+- `EnvieCoquine` : la liste de chacun est faite de ses propres envies (`auteurId`), cochable
+  « C'est fait » (`faitLe`), liens un par ligne (`listeLiens`). `Scenario` et `MediaIntime` :
+  destinataire = l'autre ; seul lui marque comme lu/vu (`Depot.marquerLu`, `marquerVu`).
+- **Photos et vidéos = `PieceJointe`**, rattachée par `parentId` (simple UUID), **jamais
+  modifiée** et non `Suppressible` : l'état qui change est sur le parent, pour que le fichier ne
+  parte qu'une fois. Fichiers hors base, rangés par `PiecesJointes` (`Application
+  Support/PiecesJointes/<id>.jpg|mov`, dossier temporaire avec `-baseEnMemoire` et en test).
+  Envoyés en `CKAsset` seulement au premier envoi (`recordChangeTag == nil`) et seulement si le
+  fichier est là ; copiés à la réception. Supprimés avec le parent à la purge, ou quand le
+  serveur efface l'enregistrement. Photos réduites à 2048 px (JPEG 0,8), vidéos recompressées
+  en HEVC 1080p, 200 Mo au plus.
+- Galerie : code à 4 chiffres **propre à chaque iPhone** (`CodeGalerie`, trousseau
+  `ThisDeviceOnly`), jamais dans le code ni les tests. Verrou d'écran, pas un chiffrement.
+  Reverrouillée dès que Jublo quitte le premier plan ; 30 s d'attente après 5 erreurs (compteur
+  gardé tant que Jublo tourne) ; « Code oublié » passe par le code de l'iPhone
+  (`NSFaceIDUsageDescription`). En changeant de code, l'ancien reste valable jusqu'à la
+  confirmation du nouveau.
+- Au premier plan, les notifications ne s'affichent pas : la carte de l'onglet Nous compte les
+  scénarios et surprises de l'autre pas encore lus.
+- Rien des cochonneries ne va à l'assistant (`ContexteAssistant`) ni à l'accueil, et les
+  notifications ne disent rien du contenu (test `lAssistantNeVoitRienDesCochonneries`).
+- Non vérifié sur iPhone : arrivée des assets via CKSyncEngine, envoi d'une grosse vidéo dans
+  le sursis d'arrière-plan.
+
 ## Synchronisation (CloudKit)
 
 - Conteneur `iCloud.com.pmassereyes.jublo` (créé, impossible à supprimer). Droits dans
@@ -132,6 +166,10 @@ Ne pas les casser :
   `Evenement.rappelBrut`, `Destination.cagnotteId`, plus les 8 types de signaux (champs `le`
   et `par`, voir Notifications). **À déployer en production avant le premier build
   TestFlight de la 0.5.**
+- Ajouts de la V6 (`versionSchemaSync` 4) : types `EnvieCoquine`, `Scenario`, `MediaIntime`,
+  `PieceJointe` (champ `fichier` en asset) et 8 types de signaux (`SignalScenarioPour…`,
+  `SignalScenarioLuPour…`, `SignalMediaPour…`, `SignalMediaVuPour…`). **À déployer en
+  production avant le premier build TestFlight de la phase 7.**
 - **Ajouter un modèle ou un champ synchronisé** : le rendre `Synchronisable`, l'ajouter à
   `MiroirLocal` (`typesEnregistrement`, `fabriquer`, `modele`, `tousLesModeles`) et à
   `preparerSchema` (chaque champ optionnel rempli, sinon il n'est pas créé), **augmenter
@@ -222,6 +260,10 @@ Ne pas les casser :
     réenregistrés quand l'empreinte change (`sync.abonnements`, oubliée au changement de rôle
     ou d'environnement) et retentés au retour au premier plan. Un refus d'iCloud s'affiche
     dans la carte Notifications (`Synchronisation.etatAbonnements`).
+  - Cochonneries (réglage « Scénarios et surprises », `notifications.intime`) : rubriques
+    `scenario`, `scenarioLu`, `media`, `mediaVu`, titre « Jublo », textes discrets (« Julie t'a
+    laissé une surprise »). Les envies ne notifient pas. Cadence de 10 minutes par rubrique :
+    plusieurs photos d'affilée donnent une seule notification.
   - Règles : ni les suppressions dans les listes, ni les rendez-vous passés, ni un changement
     de rappel seul. Wish list : seulement une envie que l'auteur ajoute pour lui-même (une
     idée pour l'autre ou un cadeau offert gâcheraient la surprise).
@@ -303,7 +345,7 @@ Jublo/
 │                    Notifications/ (aucune vue)
 ├── DesignSystem/    couleurs, typographie, composants réutilisables, polices
 ├── Features/        un dossier par fonctionnalité (Accueil, Listes, Agenda, Projets, Nous,
-│                    Corbeille, Assistant, Siri)
+│                    Corbeille, Assistant, Siri, Cochonneries)
 └── Ressources/      asset catalog
 JubloTests/          Swift Testing, base en mémoire, horloge injectée (`Banc`), `CentreFactice`
 JubloUITests/        XCUITest : parcours sur base vierge (listes, projets, rappels, assistant)

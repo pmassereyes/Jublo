@@ -16,6 +16,7 @@ struct NousView: View {
 
             CarteSouhaits()
             CarteRetards()
+            CarteCochonneries()
 
             NavigationLink {
                 ReglagesAssistantView()

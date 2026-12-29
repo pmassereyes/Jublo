@@ -21,6 +21,7 @@ struct CarteNotifications: View {
                 case .autorisees:
                     Toggle(Libelles.quandLAutreModifie("les listes", vuPar: identite.membre), isOn: $notificateur.annoncerListes)
                     Toggle(Libelles.quandLAutreModifie("l'agenda", vuPar: identite.membre), isOn: $notificateur.annoncerAgenda)
+                    Toggle("Scénarios et surprises", isOn: $notificateur.annoncerIntime)
                     Text("Elles arrivent même Jublo fermé, sous la forme « \(Signaux.texte(.courses, de: identite.membre.autre)) ». Ces réglages ne touchent pas aux rappels.")
                         .font(.jubloLegende)
                         .foregroundStyle(.texteSecondaire)
