@@ -141,8 +141,12 @@ Ne pas les casser :
   scénarios et surprises de l'autre pas encore lus.
 - Rien des cochonneries ne va à l'assistant (`ContexteAssistant`) ni à l'accueil, et les
   notifications ne disent rien du contenu (test `lAssistantNeVoitRienDesCochonneries`).
-- Non vérifié sur iPhone : arrivée des assets via CKSyncEngine, envoi d'une grosse vidéo dans
-  le sursis d'arrière-plan.
+- **Chemins de fichiers : toujours `path(percentEncoded: false)`** (ou `PiecesJointes.existe`).
+  `path()` encode l'espace d'« Application Support » : au build 74, les fichiers semblaient
+  absents et partaient sans eux. Le dossier temporaire des tests contient exprès une espace.
+  Rattrapage unique (`sync.piecesRattrapees`, `PiecesJointes.doitRenvoyer`) : chaque iPhone
+  renvoie, fichier compris, les pièces dont il a le fichier.
+- Non vérifié sur iPhone : envoi d'une grosse vidéo dans le sursis d'arrière-plan.
 
 ## Synchronisation (CloudKit)
 
@@ -421,10 +425,11 @@ de schéma). Build 64 (version 0.5) le 2026-11-26 : rappels, notifications chez 
 wish list « offert », cagnotte d'un voyage (schéma V5, déployé en production le même jour).
 Build 67 (0.5) le même jour : correctif du plantage au toucher d'une notification. Build 74
 (version 0.6) le 2026-12-29 : cochonneries (schéma V6, déployé en production le même jour).
+Build 77 (0.6) le 2026-12-30 : correctif des photos et vidéos envoyées sans leur fichier.
 
 **Un build TestFlight expire 90 jours après son envoi** : il ne s'ouvre plus, mais les
 données restent (sur l'iPhone et dans iCloud) et un build plus récent s'installe par-dessus.
-Le build 74 expire vers le **2027-03-29** : envoyer un nouveau build vers mi-mars 2027
+Le build 77 expire vers le **2027-03-30** : envoyer un nouveau build vers mi-mars 2027
 (un commit suffit, le numéro de build étant le nombre de commits).
 
 ## Conventions
