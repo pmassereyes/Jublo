@@ -278,15 +278,16 @@ extension PieceJointe: Synchronisable {
     static var typeEnregistrement: String { "PieceJointe" }
 
     /// Le fichier n'est joint qu'au premier envoi (enregistrement encore inconnu du serveur,
-    /// sans étiquette de version), et seulement s'il est là : un renvoi complet ne le
-    /// retransmet pas, et un appareil qui ne l'a pas n'efface jamais celui du serveur.
+    /// sans étiquette de version) ou pour un rattrapage (`PiecesJointes.doitRenvoyer`), et
+    /// seulement s'il est là : un renvoi complet ne le retransmet pas, et un appareil qui ne
+    /// l'a pas n'efface jamais celui du serveur.
     func remplir(_ enregistrement: CKRecord) {
         enregistrement["parentId"] = parentId?.uuidString
         enregistrement["typeBrut"] = typeBrut
         enregistrement["auteurId"] = auteurId
         enregistrement["creeLe"] = creeLe
         enregistrement["modifieLe"] = modifieLe
-        if enregistrement.recordChangeTag == nil, fichierPresent {
+        if fichierPresent, enregistrement.recordChangeTag == nil || PiecesJointes.doitRenvoyer(id) {
             enregistrement["fichier"] = CKAsset(fileURL: fichier)
         }
     }

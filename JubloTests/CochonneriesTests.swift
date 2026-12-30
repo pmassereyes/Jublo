@@ -47,7 +47,7 @@ struct CochonneriesTests {
         #expect(banc.depot.purger() == 1)
 
         #expect(try banc.tous(PieceJointe.self).isEmpty)
-        #expect(!FileManager.default.fileExists(atPath: fichier.path()))
+        #expect(!PiecesJointes.existe(fichier))
         #expect(espion.supprimes.contains(piece.id))
     }
 
@@ -139,7 +139,7 @@ struct CochonneriesTests {
         // Effacée sur le serveur : le fichier part aussi.
         MiroirLocal(contexte: autre.conteneur.mainContext).supprimer([enregistrement.recordID])
         #expect(try autre.tous(PieceJointe.self).isEmpty)
-        #expect(!FileManager.default.fileExists(atPath: copie.fichier.path()))
+        #expect(!PiecesJointes.existe(copie.fichier))
     }
 
     /// Un appareil qui n'a pas le fichier n'efface jamais celui du serveur.
@@ -154,6 +154,29 @@ struct CochonneriesTests {
         let sansFichier = CKRecord(recordType: "PieceJointe", recordID: neuf.recordID)
         piece.remplir(sansFichier)
         #expect(sansFichier["fichier"] == nil)
+    }
+
+    /// Build 74 : un dossier au nom avec espace (« Application Support ») faisait croire le
+    /// fichier absent, et les pièces partaient sans lui.
+    @Test func unFichierEstTrouveMalgreLEspaceDuDossier() throws {
+        #expect(PiecesJointes.dossier.path(percentEncoded: false).contains(" "))
+        let envie = try #require(banc.depot.ajouterEnvieCoquine("Tenue", photos: [photo], par: .pablo))
+        let piece = try #require(banc.depot.piecesJointes(de: envie.id).first)
+        #expect(piece.fichierPresent)
+        #expect(miroir.piecesAvecFichier().map(\.id) == [piece.id])
+        #expect(miroir.enregistrement(pour: piece, zone: zone)["fichier"] is CKAsset)
+    }
+
+    @Test func lesPiecesARenvoyerSortentDeLaListeUneFoisParties() throws {
+        let stockage = try #require(UserDefaults(suiteName: "tests-pieces-\(UUID().uuidString)"))
+        let (une, autre) = (UUID(), UUID())
+        PiecesJointes.marquerARenvoyer([une, autre], stockage: stockage)
+        PiecesJointes.marquerARenvoyer([une], stockage: stockage)
+        #expect(PiecesJointes.doitRenvoyer(une, stockage: stockage))
+
+        PiecesJointes.renvoyee(une, stockage: stockage)
+        #expect(!PiecesJointes.doitRenvoyer(une, stockage: stockage))
+        #expect(PiecesJointes.doitRenvoyer(autre, stockage: stockage))
     }
 
     @Test func leMiroirConnaitLesNouveauxTypes() throws {

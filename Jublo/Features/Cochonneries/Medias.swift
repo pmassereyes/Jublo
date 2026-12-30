@@ -101,7 +101,7 @@ struct Vignette: View {
         switch type {
         case .photo:
             // Le plus petit côté ramené à `cote`, sans agrandir ni déformer.
-            guard let image = UIImage(contentsOfFile: fichier.path()), image.size.width > 0, image.size.height > 0 else {
+            guard let image = UIImage(contentsOfFile: fichier.path(percentEncoded: false)), image.size.width > 0, image.size.height > 0 else {
                 return nil
             }
             let echelle = min(1, cote / min(image.size.width, image.size.height))
