@@ -19,7 +19,9 @@ enum PiecesJointes {
             || processus.environment["XCTestConfigurationFilePath"] != nil
             || processus.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
         let racine = temporaire
-            ? FileManager.default.temporaryDirectory.appending(path: "jublo-pieces-\(processus.processIdentifier)")
+            // Espace et accent voulus : comme « Application Support », ils attrapent un chemin
+            // lu encodé (« %20 »), l'erreur du build 74.
+            ? FileManager.default.temporaryDirectory.appending(path: "jublo pièces-\(processus.processIdentifier)")
             : URL.applicationSupportDirectory.appending(path: "PiecesJointes")
         try? FileManager.default.createDirectory(at: racine, withIntermediateDirectories: true)
         return racine
@@ -27,6 +29,33 @@ enum PiecesJointes {
 
     static func url(id: UUID, type: TypeMedia) -> URL {
         dossier.appending(path: "\(id.uuidString).\(type.extensionFichier)")
+    }
+
+    /// Le chemin doit être lu sans encodage : `path()` donnerait « Application%20Support ».
+    static func existe(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
+    }
+
+    // MARK: - Rattrapage
+
+    private static let cleARenvoyer = "sync.piecesARenvoyer"
+
+    /// Pièces dont le fichier doit repartir à iCloud même si l'enregistrement y est déjà : le
+    /// build 74 les envoyait sans fichier (voir `Synchronisation.rattraperPiecesJointes`).
+    static func doitRenvoyer(_ id: UUID, stockage: UserDefaults = .standard) -> Bool {
+        stockage.stringArray(forKey: cleARenvoyer)?.contains(id.uuidString) ?? false
+    }
+
+    static func marquerARenvoyer(_ ids: [UUID], stockage: UserDefaults = .standard) {
+        let deja = Set(stockage.stringArray(forKey: cleARenvoyer) ?? [])
+        stockage.set(Array(deja.union(ids.map(\.uuidString))).sorted(), forKey: cleARenvoyer)
+    }
+
+    /// Fichier bien parti : plus besoin de le renvoyer.
+    static func renvoyee(_ id: UUID, stockage: UserDefaults = .standard) {
+        guard var ids = stockage.stringArray(forKey: cleARenvoyer), ids.contains(id.uuidString) else { return }
+        ids.removeAll { $0 == id.uuidString }
+        stockage.set(ids, forKey: cleARenvoyer)
     }
 
     /// Range des données sous le nom de la pièce jointe.

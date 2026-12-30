@@ -52,6 +52,11 @@ struct MiroirLocal {
         return modeles
     }
 
+    /// Pièces jointes dont le fichier est sur cet iPhone.
+    func piecesAvecFichier() -> [PieceJointe] {
+        ((try? contexte.fetch(FetchDescriptor<PieceJointe>())) ?? []).filter(\.fichierPresent)
+    }
+
     // MARK: - Réception
 
     /// Applique des enregistrements reçus. Si un modèle a un changement local en attente plus

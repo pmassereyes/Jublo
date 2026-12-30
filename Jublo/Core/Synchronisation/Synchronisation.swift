@@ -92,6 +92,8 @@ final class Synchronisation {
         static let versionSchema = "sync.versionSchema"
         /// Empreinte des abonnements aux signaux déjà enregistrés sur iCloud.
         static let abonnements = "sync.abonnements"
+        /// Rattrapage des pièces jointes envoyées sans fichier par le build 74, déjà fait.
+        static let piecesRattrapees = "sync.piecesRattrapees"
     }
 
     /// Version des types et des champs synchronisés : à augmenter à chaque type ou champ
@@ -229,6 +231,7 @@ final class Synchronisation {
             moteur.state.add(pendingRecordZoneChanges: miroir.tousLesModeles().map { .saveRecord(identifiant($0.id)) })
         }
         rejouerChangementsEnAttente(moteur)
+        rattraperPiecesJointes(moteur)
         if role == .proprietaire {
             let existant = try? await conteneurCloudKit.privateCloudDatabase.record(for: identifiantPartage) as? CKShare
             guard moteur === self.moteur else { return }
@@ -353,6 +356,17 @@ final class Synchronisation {
         stockage.data(forKey: Cle.etatMoteur).flatMap {
             try? JSONDecoder().decode(CKSyncEngine.State.Serialization.self, from: $0)
         }
+    }
+
+    /// Le build 74 envoyait les pièces jointes sans leur fichier (chemin lu encodé, le fichier
+    /// semblait absent). Une fois, on renvoie celles dont cet iPhone a le fichier, fichier
+    /// compris ; chacune sort de la liste quand son envoi a réussi (`envoyes`).
+    private func rattraperPiecesJointes(_ moteur: CKSyncEngine) {
+        guard !stockage.bool(forKey: Cle.piecesRattrapees) else { return }
+        let pieces = miroir.piecesAvecFichier()
+        PiecesJointes.marquerARenvoyer(pieces.map(\.id))
+        moteur.state.add(pendingRecordZoneChanges: pieces.map { .saveRecord(identifiant($0.id)) })
+        stockage.set(true, forKey: Cle.piecesRattrapees)
     }
 
     /// Changements faits pendant que le moteur ne tournait pas (iCloud indisponible).
@@ -597,6 +611,10 @@ extension Synchronisation: CKSyncEngineDelegate {
     private func envoyes(_ envoi: CKSyncEngine.Event.SentRecordZoneChanges, moteur: CKSyncEngine) {
         for enregistrement in envoi.savedRecords {
             miroir.memoriser(enregistrement)
+            if enregistrement.recordType == PieceJointe.typeEnregistrement,
+               let id = UUID(uuidString: enregistrement.recordID.recordName) {
+                PiecesJointes.renvoyee(id)
+            }
         }
         var aRenvoyer: [CKSyncEngine.PendingRecordZoneChange] = []
         var zoneManquante = false

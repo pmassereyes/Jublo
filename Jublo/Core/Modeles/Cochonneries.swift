@@ -171,7 +171,7 @@ extension PieceJointe {
     var type: TypeMedia { TypeMedia(rawValue: typeBrut) ?? .photo }
     /// Fichier local, s'il est arrivé.
     var fichier: URL { PiecesJointes.url(id: id, type: type) }
-    var fichierPresent: Bool { FileManager.default.fileExists(atPath: fichier.path()) }
+    var fichierPresent: Bool { PiecesJointes.existe(fichier) }
 
     static func de(_ parent: UUID) -> Predicate<PieceJointe> {
         let id: UUID? = parent
